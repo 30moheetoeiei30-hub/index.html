@@ -1,0 +1,115 @@
+<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>ระบบสมุดรายวันเฉพาะ AC101</title>
+<style>
+:root{--bg:#f6f5f1;--fg:#1d1d1b;--card:#fff;--mut:#6b6a64;--ac:#0f6e56;--bd:#ddd9cf;--bad:#b3261e;--ok:#1b7a3d;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171715;--fg:#ecebe5;--card:#222220;--mut:#a3a29a;--ac:#4fc4a0;--bd:#3a3a36;--bad:#ff8a80;--ok:#7bd88f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#171715;--fg:#ecebe5;--card:#222220;--mut:#a3a29a;--ac:#4fc4a0;--bd:#3a3a36;--bad:#ff8a80;--ok:#7bd88f;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,"Sarabun","Noto Sans Thai",sans-serif;padding:12px;max-width:900px;margin:auto}
+h1{font-size:18px;margin:4px 0}h2{font-size:16px;margin:14px 0 8px}
+.note{font-size:12px;color:var(--mut)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:8px 0;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg)}
+.tabs button{white-space:nowrap;border:1px solid var(--bd);background:var(--card);color:var(--fg);border-radius:16px;padding:6px 12px;font:inherit}
+.tabs button.on{background:var(--ac);color:var(--bg);border-color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px;margin:8px 0}
+label{display:block;font-size:13px;color:var(--mut);margin:6px 0}
+input,select,textarea{width:100%;box-sizing:border-box;font:inherit;padding:7px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg)}
+.pri{background:var(--ac);color:var(--bg);border:0;border-radius:8px;padding:10px 14px;font:inherit;margin-top:8px;width:100%}
+.w{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border:1px solid var(--bd);padding:5px 7px;text-align:left;vertical-align:top}th{background:var(--bg)}td.n{text-align:right;white-space:nowrap}
+.m{font-size:13px;margin:4px 0}.bad{color:var(--bad)}.ok{color:var(--ok)}
+</style></head><body>
+<h1>📒 ระบบสมุดรายวันเฉพาะ — AC101</h1>
+<div class="note">กิจการสมมติ: ร้านสดใสขนมขายส่ง (ซื้อมาขายไป ไม่มี VAT) · ข้อมูลทั้งหมดเป็นข้อมูลสมมติ · สร้างด้วย Claude AI</div>
+<div id="app"></div>
+<script>
+const A={1100:'เงินสด',1200:'ลูกหนี้การค้า (บัญชีคุม)',1500:'อุปกรณ์ร้านค้า',2100:'เจ้าหนี้การค้า (บัญชีคุม)',3100:'ทุน - เจ้าของ',4100:'ขายสินค้า',4200:'รายได้อื่น',4300:'ขายรับคืน',5100:'ซื้อสินค้า',5200:'ค่าเช่า',5300:'เงินเดือน',5400:'ค่าน้ำค่าไฟ'};
+const J={pur:{n:'สมุดรายวันซื้อ',dr:[5100],cr:[2100]},sal:{n:'สมุดรายวันขาย',dr:[1200],cr:[4100]},rec:{n:'สมุดรายวันรับเงิน',dr:[1100],cr:[1200,4100,4200,3100]},pay:{n:'สมุดรายวันจ่ายเงิน',dr:[2100,5200,5300,5400,1500],cr:[1100]},gen:{n:'สมุดรายวันทั่วไป'}};
+const T=[['pur','ซื้อ'],['sal','ขาย'],['rec','รับเงิน'],['pay','จ่ายเงิน'],['gen','ทั่วไป'],['gl','แยกประเภท'],['tb','งบทดลอง'],['tx','รายการค้า'],['ai','บันทึก AI']];
+const S=[['rec',1,'R01','เจ้าของนำเงินสดมาลงทุน',1100,3100,'',200000,'เงินสดเข้าร้าน จึงบันทึกในสมุดรับเงิน'],
+['pur',2,'P01','ซื้อขนมเชื่อจาก บ.ขนมไทย',5100,2100,'บ.ขนมไทย',50000,'ซื้อสินค้าเป็นเงินเชื่อ'],
+['pur',3,'P02','ซื้อน้ำดื่มเชื่อจาก ร้านน้ำใจ',5100,2100,'ร้านน้ำใจ',30000,'ซื้อสินค้าเป็นเงินเชื่อ'],
+['sal',4,'S01','ขายเชื่อให้ ร้านสมชาย',1200,4100,'ร้านสมชาย',40000,'ขายสินค้าเป็นเงินเชื่อ'],
+['sal',5,'S02','ขายเชื่อให้ ร้านมานี',1200,4100,'ร้านมานี',25000,'ขายสินค้าเป็นเงินเชื่อ'],
+['rec',6,'R02','ขายสินค้าเป็นเงินสด',1100,4100,'',15000,'ได้เงินสดทันที จึงใช้สมุดรับเงิน'],
+['pay',7,'C01','จ่ายค่าเช่าร้าน',5200,1100,'',8000,'จ่ายเงินสดออก'],
+['pay',8,'C02','ชำระหนี้ บ.ขนมไทย บางส่วน',2100,1100,'บ.ขนมไทย',20000,'จ่ายเงินสดชำระเจ้าหนี้'],
+['rec',9,'R03','รับชำระหนี้จาก ร้านสมชาย',1100,1200,'ร้านสมชาย',30000,'รับเงินสดจากลูกหนี้'],
+['pay',10,'C03','ซื้อตู้แช่เป็นเงินสด',1500,1100,'',12000,'จ่ายเงินสดซื้อสินทรัพย์ ไม่ใช่ซื้อสินค้า'],
+['pay',11,'C04','จ่ายเงินเดือนพนักงาน',5300,1100,'',9000,'จ่ายเงินสดออก'],
+['pay',12,'C05','จ่ายค่าน้ำค่าไฟ',5400,1100,'',2500,'จ่ายเงินสดออก'],
+['gen',13,'G01','ร้านมานีคืนสินค้า',4300,1200,'ร้านมานี',3000,'ไม่มีเงินสด ไม่ใช่ขาย/ซื้อ จึงใช้สมุดทั่วไป'],
+['gen',14,'G02','ส่งคืนสินค้าให้ ร้านน้ำใจ',2100,5100,'ร้านน้ำใจ',2000,'ไม่มีเงินสด ไม่ใช่ขาย/ซื้อ จึงใช้สมุดทั่วไป'],
+['rec',15,'R04','รับดอกเบี้ยเงินฝาก',1100,4200,'',500,'เงินสดเข้า']];
+let E=[],cur='pur',M='';
+const $=i=>document.getElementById(i);
+const f=n=>n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const th=d=>{const[y,m,x]=d.split('-');return x+'/'+m+'/'+(+y+543)};
+const opts=l=>l.map(a=>`<option value="${a}">${a} ${A[a]}</option>`).join('');
+const ids=()=>Object.keys(A).map(Number);
+const bal=a=>E.reduce((s,e)=>s+(e.dr==a?e.ad:0)-(e.cr==a?e.ac:0),0);
+function sub(a){const m={};E.forEach(e=>{if(!e.p)return;const k=a==1200?1:-1;if(e.dr==a)m[e.p]=(m[e.p]||0)+e.ad*k;if(e.cr==a)m[e.p]=(m[e.p]||0)-e.ac*k});return m}
+function go(c){cur=c;render()}
+function render(){
+ let h='<div class="tabs">'+T.map(t=>`<button class="${t[0]==cur?'on':''}" onclick="go('${t[0]}')">${t[1]}</button>`).join('')+'</div>';
+ h+=J[cur]?jv():({gl,tb,tx,ai})[cur]();
+ $('app').innerHTML=h;M='';
+}
+function tbl(rows,full){
+ if(!rows.length)return '<div class="note">ยังไม่มีรายการ</div>';
+ return '<div class="w"><table><tr><th>#</th><th>วันที่</th><th>รายการ</th><th>เดบิต</th><th>เครดิต</th><th>จำนวนเงิน</th>'+(full?'<th>สมุด</th><th>เหตุผล</th>':'')+'</tr>'+
+ rows.map(e=>`<tr><td>${E.indexOf(e)+1}</td><td>${th(e.d)}</td><td>${esc(e.desc)}${e.p?'<br><span class="note">'+esc(e.p)+'</span>':''}</td><td>${e.dr} ${A[e.dr]}</td><td>${e.cr} ${A[e.cr]}</td><td class="n">${f(e.ad)}</td>${full?`<td>${J[e.j].n}</td><td>${esc(e.why)}</td>`:''}</tr>`).join('')+'</table></div>';
+}
+function jv(){
+ const c=J[cur],all=ids(),pn=[...new Set(E.map(e=>e.p).filter(Boolean))];
+ return `<h2>${c.n}</h2><div class="card"><div id="m" class="m">${M}</div>
+ <label>วันที่<input id="d" type="date" value="2026-11-16"></label>
+ <label>เลขที่เอกสาร<input id="no"></label>
+ <label>คำอธิบายรายการ<input id="desc"></label>
+ <label>เดบิต<select id="dr">${opts(c.dr||all)}</select></label>
+ <label>เครดิต<select id="cr">${opts(c.cr||all)}</select></label>
+ <label>ชื่อลูกหนี้/เจ้าหนี้ (บังคับเมื่อใช้บัญชี 1200 หรือ 2100)<input id="p" list="pl"></label><datalist id="pl">${pn.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+ <label>จำนวนเงินด้านเดบิต<input id="ad" type="number" inputmode="decimal" oninput="$('ac').value=this.value"></label>
+ <label>จำนวนเงินด้านเครดิต<input id="ac" type="number" inputmode="decimal"></label>
+ <label>เหตุผลที่บันทึกในสมุดเล่มนี้<input id="why"></label>
+ <button class="pri" onclick="add()">บันทึกรายการ</button></div>${tbl(E.filter(e=>e.j==cur))}`;
+}
+function say(t,ok){$('m').innerHTML=`<span class="${ok?'ok':'bad'}">${t}</span>`}
+function add(){
+ const g=i=>$(i).value;
+ const e={j:cur,d:g('d'),no:g('no'),desc:g('desc')||'-',dr:+g('dr'),cr:+g('cr'),p:g('p').trim(),ad:+g('ad'),ac:+g('ac'),why:g('why')};
+ if(!e.ad||!e.ac)return say('❌ กรอกจำนวนเงินทั้งสองด้าน',0);
+ if(Math.abs(e.ad-e.ac)>0.001)return say(`❌ ยอดเดบิต (${f(e.ad)}) ไม่เท่ากับเครดิต (${f(e.ac)}) ระบบไม่บันทึกรายการ`,0);
+ if(e.dr==e.cr)return say('❌ บัญชีเดบิตและเครดิตต้องไม่ใช่บัญชีเดียวกัน',0);
+ if([e.dr,e.cr].some(a=>a==1200||a==2100)&&!e.p)return say('❌ ต้องระบุชื่อลูกหนี้/เจ้าหนี้',0);
+ E.push(e);
+ M=`✅ ผ่านรายการอัตโนมัติแล้ว: เดบิต ${A[e.dr]} / เครดิต ${A[e.cr]} ${f(e.ad)} บาท → บัญชีแยกประเภททั่วไป${e.p?' และบัญชีย่อย '+esc(e.p):''}`;
+ render();
+}
+function gl(){
+ return '<h2>บัญชีแยกประเภททั่วไป</h2>'+(E.length?ids().map(a=>{
+  const L=E.filter(e=>e.dr==a||e.cr==a);if(!L.length)return'';let b=0;
+  return `<div class="card"><b>${a} ${A[a]}</b><div class="w"><table><tr><th>วันที่</th><th>รายการ</th><th>เดบิต</th><th>เครดิต</th><th>คงเหลือ</th></tr>`+L.map(e=>{const d=e.dr==a;b+=d?e.ad:-e.ad;return `<tr><td>${th(e.d)}</td><td>${esc(e.desc)}</td><td class="n">${d?f(e.ad):''}</td><td class="n">${d?'':f(e.ac)}</td><td class="n">${f(Math.abs(b))} ${b>=0?'Dr':'Cr'}</td></tr>`}).join('')+'</table></div></div>';
+ }).join(''):'<div class="note">ยังไม่มีรายการ</div>');
+}
+function tb(){
+ let D=0,C=0;
+ const rows=ids().map(a=>{const b=bal(a);if(Math.abs(b)<0.005&&!E.some(e=>e.dr==a||e.cr==a))return'';if(b>0)D+=b;else C-=b;return `<tr><td>${a} ${A[a]}</td><td class="n">${b>0?f(b):''}</td><td class="n">${b<0?f(-b):''}</td></tr>`}).join('');
+ const eq=Math.abs(D-C)<0.005;
+ let h=`<h2>งบทดลอง</h2><div class="card"><div class="w"><table><tr><th>บัญชี</th><th>เดบิต</th><th>เครดิต</th></tr>${rows}<tr><th>รวม</th><th class="n">${f(D)}</th><th class="n">${f(C)}</th></tr></table></div>
+ <div class="m ${eq?'ok':'bad'}">${E.length?(eq?'✅ ยอดเดบิตเท่ากับเครดิต':'⚠️ แจ้งเตือน: ยอดเดบิตไม่เท่ากับเครดิต ผลต่าง '+f(Math.abs(D-C))):'ยังไม่มีรายการ'}</div></div>`;
+ [[1200,'บัญชีย่อยลูกหนี้',bal(1200)],[2100,'บัญชีย่อยเจ้าหนี้',-bal(2100)]].forEach(([a,t,ctl])=>{
+  const m=sub(a),s=Object.values(m).reduce((x,y)=>x+y,0),ok=Math.abs(s-ctl)<0.005;
+  h+=`<div class="card"><b>${t}</b><div class="w"><table><tr><th>ชื่อ</th><th>คงเหลือ</th></tr>${Object.entries(m).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${f(v)}</td></tr>`).join('')}<tr><th>รวมบัญชีย่อย</th><th class="n">${f(s)}</th></tr><tr><td>บัญชีคุม ${a}</td><td class="n">${f(ctl)}</td></tr></table></div><div class="m ${ok?'ok':'bad'}">${ok?'✅ บัญชีย่อยตรงกับบัญชีคุม':'⚠️ ไม่ตรงกับบัญชีคุม'}</div></div>`});
+ return h;
+}
+function tx(){
+ return `<h2>รายการค้า</h2><div class="card"><button class="pri" onclick="load()">กดปุ่มโหลดตัวอย่างเพื่อดูรายการค้า</button><button class="pri" style="background:var(--mut)" onclick="E=[];render()">ล้างข้อมูล</button><div class="note" style="margin-top:6px">ตัวอย่าง 15 รายการเป็นข้อมูลสมมติ ครบทั้ง 5 สมุด พร้อมเหตุผลการเลือกสมุด</div></div>${tbl(E,1)}`;
+}
+function load(){E=S.map(s=>({j:s[0],d:'2026-11-'+String(s[1]).padStart(2,'0'),no:s[2],desc:s[3],dr:s[4],cr:s[5],p:s[6],ad:s[7],ac:s[7],why:s[8]}));render()}
+function ai(){
+ const R=['สร้างระบบ/เมนูสมุดรายวัน','บัญชีแยกประเภทและบัญชีย่อย','งบทดลอง','รายการค้า 15 รายการ','สไลด์นำเสนอ'];
+ return `<h2>แบบบันทึกการใช้ AI</h2><div class="note">นักศึกษากรอกเองตามที่ทำจริง (ข้อมูลในหน้านี้ไม่ถูกบันทึกถาวร ให้คัดลอกไปใส่สไลด์)</div>`+R.map(r=>`<div class="card"><b>${r}</b><label>AI ทำอะไร<textarea rows="2"></textarea></label><label>นักศึกษาตรวจหรือแก้อะไรเอง<textarea rows="2"></textarea></label><label>ข้อผิดพลาดที่พบและวิธีแก้<textarea rows="2"></textarea></label></div>`).join('');
+}
+render();
+</script></body></html>
